@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>4x4 Multiplication Tables Memory Game</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --card-back: #2c3e50;
+            --text-light: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fa;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        p {
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        #game-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            max-width: 550px;
+            width: 100%;
+            perspective: 1000px;
+        }
+
+        .card {
+            aspect-ratio: 1;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.5s;
+            cursor: pointer;
+        }
+
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched {
+            transform: rotateY(180deg);
+            pointer-events: none;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            font-size: 1.35rem;
+            font-weight: bold;
+            padding: 10px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .card-front {
+            background-color: var(--card-back);
+            color: var(--text-light);
+        }
+
+        .card-front::after {
+            content: "?";
+            font-size: 2rem;
+            opacity: 0.3;
+        }
+
+        .card-back {
+            background-color: white;
+            color: #333;
+            transform: rotateY(180deg);
+            border: 2px solid var(--primary-color);
+            transition: background-color 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease, color 0.4s ease;
+        }
+
+        /* Scale animation when a pair successfully maps */
+        @keyframes successBump {
+            0% { transform: rotateY(180deg) scale(1); }
+            50% { transform: rotateY(180deg) scale(1.08); }
+            100% { transform: rotateY(180deg) scale(1); }
+        }
+
+        .card.matched-pulse {
+            animation: successBump 0.4s ease-out;
+        }
+
+        @media (max-width: 500px) {
+            .card-back {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Multiplication Matcher</h1>
+    <p>Match each multiplication expression (under 10) with its product!</p>
+
+    <div id="game-container"></div>
+
+    <script>
+        // 8 vibrant, highly distinct color schemes for each specific pair mapping
+        const pairColorPalettes = [
+            { bg: '#E8F8F5', border: '#1abc9c', text: '#117a65' }, // Pair 0: Emerald/Teal
+            { bg: '#FEF9E7', border: '#f1c40f', text: '#9a7d0a' }, // Pair 1: Bright Yellow
+            { bg: '#EBF5FB', border: '#3498db', text: '#1b4f72' }, // Pair 2: Ocean Blue
+            { bg: '#F4ECF7', border: '#9b59b6', text: '#5b2c6f' }, // Pair 3: Deep Purple
+            { bg: '#FDEDEC', border: '#e74c3c', text: '#78281f' }, // Pair 4: Coral Red
+            { bg: '#EAFAF1', border: '#2ecc71', text: '#145a32' }, // Pair 5: Mint Green
+            { bg: '#FEF3E7', border: '#e67e22', text: '#6e2c00' }, // Pair 6: Tangerine Orange
+            { bg: '#EAECEE', border: '#7f8c8d', text: '#2c3e50' }  // Pair 7: Slate Gray
+        ];
+
+        // Generate 8 random multiplication pairs (1 to 9) with unique products
+        function generateMultiplicationPool() {
+            const pool = [];
+            const usedProducts = new Set();
+
+            while (pool.length < 8) {
+                const a = Math.floor(Math.random() * 9) + 1;
+                const b = Math.floor(Math.random() * 9) + 1;
+                const product = a * b;
+
+                // Ensure unique products so every expression maps to only one product card
+                if (!usedProducts.has(product)) {
+                    usedProducts.add(product);
+                    pool.push({ a, b, product });
+                }
+            }
+            return pool;
+        }
+
+        const pool = generateMultiplicationPool();
+        let cardsData = [];
+        
+        pool.forEach((item, index) => {
+            const expressionText = `${item.a} × ${item.b}`;
+            const productText = `${item.product}`;
+
+            cardsData.push({ id: index, text: expressionText });
+            cardsData.push({ id: index, text: productText });
+        });
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        shuffle(cardsData);
+
+        const container = document.getElementById('game-container');
+        cardsData.forEach((data, index) => {
+            const card = document.createElement('div');
+            card.classList.add('card');
+            card.dataset.id = data.id;
+            card.dataset.index = index;
+
+            card.innerHTML = `
+                <div class="card-face card-front"></div>
+                <div class="card-face card-back">${data.text}</div>
+            `;
+
+            card.addEventListener('click', flipCard);
+            container.appendChild(card);
+        });
+
+        let flippedCards = [];
+        let lockBoard = false;
+
+        function flipCard() {
+            if (lockBoard) return;
+            if (this.classList.contains('flipped') || this.classList.contains('matched')) return;
+
+            this.classList.add('flipped');
+            flippedCards.push(this);
+
+            if (flippedCards.length === 2) {
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            let [card1, card2] = flippedCards;
+            let isMatch = card1.dataset.id === card2.dataset.id && card1.dataset.index !== card2.dataset.index;
+
+            if (isMatch) {
+                card1.classList.add('matched', 'matched-pulse');
+                card2.classList.add('matched', 'matched-pulse');
+                
+                // Get the dedicated color palette for this individual pair mapping ID (0 - 7)
+                const pairId = parseInt(card1.dataset.id);
+                const theme = pairColorPalettes[pairId];
+
+                const backFace1 = card1.querySelector('.card-back');
+                const backFace2 = card2.querySelector('.card-back');
+
+                // Apply unique matching properties
+                backFace1.style.backgroundColor = theme.bg;
+                backFace2.style.backgroundColor = theme.bg;
+                
+                backFace1.style.borderColor = theme.border;
+                backFace2.style.borderColor = theme.border;
+
+                backFace1.style.color = theme.text;
+                backFace2.style.color = theme.text;
+
+                // Thicken border to make the visual link clearer
+                backFace1.style.borderWidth = '3px';
+                backFace2.style.borderWidth = '3px';
+
+                resetTurn();
+            } else {
+                lockBoard = true;
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    resetTurn();
+                }, 1000);
+            }
+        }
+
+        function resetTurn() {
+            flippedCards = [];
+            lockBoard = false;
+        }
+    </script>
+</body>
+</html>
